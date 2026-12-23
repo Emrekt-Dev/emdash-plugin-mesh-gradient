@@ -3,10 +3,10 @@ import { GradientImageField } from "./GradientImageField";
 import { GradientStudio } from "./GradientStudio";
 
 export const pages: PluginAdminExports["pages"] = {
-	"/studio": GradientStudio,
+	"/": GradientStudio,
 };
 
-// Use on an image field with `"widget": "mesh-gradient:image"`.
+// Use on an image field with `"widget": "image-studio:image"`.
 export const fields = {
 	image: GradientImageField,
 };

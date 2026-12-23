@@ -42,7 +42,7 @@ export interface SavedMediaItem {
 	meta?: Record<string, unknown>;
 }
 
-const PALETTES_URL = "/_emdash/api/plugins/mesh-gradient/palettes";
+const PALETTES_URL = "/_emdash/api/plugins/image-studio/palettes";
 
 async function callPalettes(body?: Record<string, unknown>): Promise<Record<string, string[]>> {
 	const res = await apiFetch(PALETTES_URL, body

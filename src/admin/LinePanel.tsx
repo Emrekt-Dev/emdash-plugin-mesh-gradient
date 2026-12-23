@@ -18,7 +18,7 @@ const BLENDS = {
 	"destination-out": "Cut out (see-through)",
 } as Record<GlobalCompositeOperation, string>;
 
-const PRESETS_URL = "/_emdash/api/plugins/mesh-gradient/line-presets";
+const PRESETS_URL = "/_emdash/api/plugins/image-studio/line-presets";
 
 async function callPresets(body?: Record<string, unknown>): Promise<Record<string, Partial<LineLayer>[]>> {
 	const res = await apiFetch(PRESETS_URL, body

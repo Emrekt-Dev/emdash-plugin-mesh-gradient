@@ -5,13 +5,13 @@
  */
 import { definePlugin } from "emdash";
 
-const ID = "mesh-gradient";
+const ID = "image-studio";
 const DISPLAY_NAME = "Image Studio";
 const VERSION = "0.1.0";
 const ADMIN_ENTRY = "emdash-plugin-mesh-gradient/admin";
 const PALETTES_KEY = "state:palettes";
 const LINE_PRESETS_KEY = "state:line-presets";
-const PAGES = [{ path: "/studio", label: "Image Studio", icon: "image" }];
+const PAGES = [{ path: "/", label: "Image Studio", icon: "image" }];
 
 /** @returns {import("emdash").PluginDescriptor} */
 export function meshGradientPlugin() {
