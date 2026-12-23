@@ -7,7 +7,7 @@ import { definePlugin } from "emdash";
 
 const ID = "image-studio";
 const DISPLAY_NAME = "Image Studio";
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const ADMIN_ENTRY = "emdash-plugin-mesh-gradient/admin";
 const PALETTES_KEY = "state:palettes";
 const LINE_PRESETS_KEY = "state:line-presets";
