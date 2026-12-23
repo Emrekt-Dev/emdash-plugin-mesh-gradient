@@ -23,3 +23,7 @@ export default defineConfig({
 ## Use
 
 Open **Image Studio** in the admin. To generate an image from inside an entry, give an image field the widget `mesh-gradient:image`.
+
+## License
+
+[MIT](LICENSE)
