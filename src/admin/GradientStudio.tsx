@@ -307,8 +307,12 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 					</div>
 				</>
 			)}
+			{/* The preview follows the scroll only while the settings sit beside it. Stacked
+			    (narrower than preview + 32 gap + 300 settings), it would cover them. */}
+			<style>{`.mg-preview { position: relative } @container (min-width: ${pw + 332}px) { .mg-preview { position: sticky; top: 16px } }`}</style>
+			<div style={{ containerType: "inline-size" }}>
 			<div style={{ display: "flex", gap: 32, flexWrap: "wrap", alignItems: "flex-start" }}>
-				<div style={{ position: "sticky", top: 16, width: pw, maxWidth: "100%" }}>
+				<div className="mg-preview" style={{ width: pw, maxWidth: "100%" }}>
 					<canvas
 						ref={canvasRef}
 						width={pw}
@@ -440,6 +444,7 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 						</div>
 					)}
 				</div>
+			</div>
 			</div>
 		</div>
 	);
