@@ -111,9 +111,13 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 	}, [cfg, background, layers, pw, ph, seed]);
 
 	const applyPalette = (name: string) => {
+		// "Random" rolls new colors. Ignore anything that isn't a palette: the picker can report no value.
+		const colors = name === "Random" ? randomColors(5) : allPalettes[name];
+		if (!colors) return;
+		setPalette(name);
 		const s = Math.floor(Math.random() * 1e6);
 		setSeed(s);
-		setCfg((c) => ({ ...randomMesh(allPalettes[name]!, s, c.points.length), grain: c.grain, softness: c.softness }));
+		setCfg((c) => ({ ...randomMesh(colors, s, c.points.length), grain: c.grain, softness: c.softness }));
 	};
 
 	// the gradient as it was before each randomize, newest last
@@ -153,7 +157,7 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 	const savePalette = async () => {
 		const key = (await prompt({ title: "Save palette", field: { label: "Palette name", value: "" }, action: "Save" }))?.trim();
 		if (!key) return;
-		if (key in PALETTES) {
+		if (key === "Random" || key in PALETTES) {
 			setStatus(`"${key}" is a built-in palette. Pick another name.`);
 			return;
 		}
@@ -353,11 +357,8 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 							onChange={(mode) => setBg({ mode })} />
 						{background.mode === "gradient" && (
 							<>
-								<Select label="Palette" value={palette} options={Object.fromEntries([...(palette === "Random" ? ["Random"] : []), ...Object.keys(allPalettes)].map((k) => [k, k]))}
-									onChange={(name) => {
-										setPalette(name);
-										applyPalette(name);
-									}} />
+								<Select label="Palette" value={palette} options={Object.fromEntries(["Random", ...Object.keys(allPalettes)].map((k) => [k, k]))}
+									onChange={applyPalette} />
 								<div style={row}>
 									<Button type="button" variant="secondary" icon={FloppyDiskIcon} onClick={savePalette}>Save palette</Button>
 									{palette in saved && (
