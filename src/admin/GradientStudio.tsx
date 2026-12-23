@@ -57,10 +57,14 @@ async function callPalettes(body?: Record<string, unknown>): Promise<Record<stri
 export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: SavedMediaItem) => void; initialAlt?: string } = {}) {
 	const canvasRef = React.useRef<HTMLCanvasElement>(null);
 	const imageInput = React.useRef<HTMLInputElement>(null);
-	const [palette, setPalette] = React.useState("Forest");
+	const [palette, setPalette] = React.useState("Random"); // "Random" is not a preset
 	const [seed, setSeed] = React.useState(() => Math.floor(Math.random() * 1e6));
 	const [size, setSize] = React.useState("Square 1600×1600");
-	const [cfg, setCfg] = React.useState<MeshConfig>(() => randomMesh(PALETTES.Forest!, 1));
+	const [cfg, setCfg] = React.useState<MeshConfig>(() => {
+		const colors = randomColors(5);
+		const mesh = randomMesh(colors, 1); // same point layout every time, one color each
+		return { ...mesh, points: mesh.points.map((p, i) => ({ ...p, color: colors[i % colors.length]! })) };
+	});
 	const [name, setName] = React.useState("gradient");
 	const [format, setFormat] = React.useState<Format>("webp");
 	const [alt, setAlt] = React.useState(initialAlt);
@@ -349,7 +353,7 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 							onChange={(mode) => setBg({ mode })} />
 						{background.mode === "gradient" && (
 							<>
-								<Select label="Palette" value={palette} options={Object.fromEntries(Object.keys(allPalettes).map((k) => [k, k]))}
+								<Select label="Palette" value={palette} options={Object.fromEntries([...(palette === "Random" ? ["Random"] : []), ...Object.keys(allPalettes)].map((k) => [k, k]))}
 									onChange={(name) => {
 										setPalette(name);
 										applyPalette(name);
@@ -382,7 +386,7 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 								</div>
 								<div style={row}>
 									<Button type="button" variant="secondary" icon={PlusIcon}
-										onClick={() => setCfg((c) => ({ ...c, points: [...c.points, { x: 0.5, y: 0.5, color: allPalettes[palette]?.[0] ?? "#888888", radius: 0.5 }] }))}>
+										onClick={() => setCfg((c) => ({ ...c, points: [...c.points, { x: 0.5, y: 0.5, color: allPalettes[palette]?.[0] ?? c.points[0]?.color ?? c.background, radius: 0.5 }] }))}>
 										Add point
 									</Button>
 									<Button type="button" variant="secondary" icon={MinusIcon} disabled={cfg.points.length <= 2}
