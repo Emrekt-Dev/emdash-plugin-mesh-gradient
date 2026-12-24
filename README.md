@@ -1,6 +1,6 @@
 # Image Studio
 
-A plugin for [EmDash CMS](https://emdashcms.com). Design featured images with gradient, color or photo backgrounds and line overlays, and save them to the media library.
+A plugin for [EmDash CMS](https://emdashcms.com). Design featured images with gradient, color or photo backgrounds and line and dot overlays, and save them to the media library.
 
 ## Install
 

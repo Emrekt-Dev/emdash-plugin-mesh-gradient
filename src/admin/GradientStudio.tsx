@@ -79,7 +79,12 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 	const [background, setBackground] = React.useState<Background>(DEFAULT_BACKGROUND);
 	const [layers, setLayers] = React.useState<LineLayer[]>([]);
 	const [selected, setSelected] = React.useState<string | null>(null);
-	const [drawing, setDrawing] = React.useState(false);
+	const [dotLayers, setDotLayers] = React.useState<LineLayer[]>([]);
+	const [selectedDot, setSelectedDot] = React.useState<string | null>(null);
+	const [drawingOn, setDrawingOn] = React.useState<"lines" | "dots" | null>(null);
+	const drawing = drawingOn !== null;
+	// the layer whose shape is being drawn
+	const drawingId = drawingOn === "dots" ? selectedDot : selected;
 	const stroke = React.useRef<string | null>(null); // path being drawn
 	const setBg = (patch: Partial<Background>) => setBackground((b) => ({ ...b, ...patch }));
 
@@ -105,10 +110,10 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 
 	React.useEffect(() => {
 		const frame = requestAnimationFrame(() => {
-			if (canvasRef.current) renderScene(canvasRef.current, { mesh: cfg, background, layers }, pw, ph, seed);
+			if (canvasRef.current) renderScene(canvasRef.current, { mesh: cfg, background, layers: [...layers, ...dotLayers] }, pw, ph, seed);
 		});
 		return () => cancelAnimationFrame(frame);
-	}, [cfg, background, layers, pw, ph, seed]);
+	}, [cfg, background, layers, dotLayers, pw, ph, seed]);
 
 	const applyPalette = (name: string) => {
 		// "Random" rolls new colors. Ignore anything that isn't a palette: the picker can report no value.
@@ -199,11 +204,12 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 		const y = ((e.clientY - r.top - (r.height - side) / 2) / side) * 100;
 		return `${x.toFixed(1)} ${y.toFixed(1)}`;
 	};
-	const setPath = (path: string) => setLayers((all) => all.map((l) => (l.id === selected ? { ...l, path } : l)));
+	const setPath = (path: string) =>
+		(drawingOn === "dots" ? setDotLayers : setLayers)((all) => all.map((l) => (l.id === drawingId ? { ...l, path } : l)));
 
 	const onDown = (e: React.PointerEvent) => {
 		if (drawing) {
-			const current = layers.find((l) => l.id === selected)?.path ?? "";
+			const current = [...layers, ...dotLayers].find((l) => l.id === drawingId)?.path ?? "";
 			stroke.current = `${current} M${drawPoint(e)}`.trim();
 			(e.target as Element).setPointerCapture(e.pointerId);
 			return;
@@ -245,7 +251,7 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 
 	const exportFile = async (): Promise<File> => {
 		const c = document.createElement("canvas");
-		renderScene(c, { mesh: cfg, background, layers }, w, h, seed);
+		renderScene(c, { mesh: cfg, background, layers: [...layers, ...dotLayers] }, w, h, seed);
 		if (format === "jpg") {
 			// JPG has no transparency; without this, see-through areas turn black
 			const ctx = c.getContext("2d")!;
@@ -310,7 +316,7 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 					</div>
 					<div style={{ marginBottom: 20 }}>
 						<Text variant="secondary">
-						Design a featured image: a gradient, color or photo background with optional line patterns on top.
+						Design a featured image: a gradient, color or photo background with optional line and dot patterns on top.
 					</Text>
 					</div>
 				</>
@@ -344,7 +350,7 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 						<svg viewBox="0 0 100 100" aria-hidden="true"
 							style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", background: "#0008", borderRadius: 16 }}>
 							<rect width="100" height="100" fill="none" stroke="#fff8" strokeDasharray="2 2" vectorEffect="non-scaling-stroke" />
-							<path d={layers.find((l) => l.id === selected)?.path ?? ""} fill="none" stroke="#fff" strokeWidth="2"
+							<path d={[...layers, ...dotLayers].find((l) => l.id === drawingId)?.path ?? ""} fill="none" stroke="#fff" strokeWidth="2"
 								strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
 						</svg>
 					)}
@@ -429,7 +435,11 @@ export function GradientStudio({ onSaved, initialAlt = "" }: { onSaved?: (item: 
 					</Section>
 					<Section title="Line overlay" defaultOpen>
 						<LinePanel layers={layers} onChange={setLayers} selected={selected} onSelect={setSelected}
-							drawing={drawing} onDrawing={setDrawing} />
+							drawing={drawingOn === "lines"} onDrawing={(on) => setDrawingOn(on ? "lines" : null)} />
+					</Section>
+					<Section title="Dot overlay">
+						<LinePanel kind="dots" layers={dotLayers} onChange={setDotLayers} selected={selectedDot} onSelect={setSelectedDot}
+							drawing={drawingOn === "dots"} onDrawing={(on) => setDrawingOn(on ? "dots" : null)} />
 					</Section>
 					<Input label="File name" value={name} onChange={(e) => setName(e.target.value)} />
 					<Select label="Format" value={format} options={FORMATS} onChange={setFormat} />

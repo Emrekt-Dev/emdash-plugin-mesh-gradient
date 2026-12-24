@@ -19,7 +19,39 @@ export const LINE_TYPES = {
 	custom: "Your own shape",
 } as const;
 
-export type LineType = keyof typeof LINE_TYPES;
+export const DOT_TYPES = {
+	dotGrid: "Square grid",
+	dotHex: "Honeycomb",
+	dotRings: "Rings, polygons & stars",
+	dotRays: "Rays",
+	dotSunflower: "Sunflower spiral",
+	dotWaves: "Waves",
+	dotScatter: "Random scatter",
+	dotContours: "Contours (organic)",
+	dotCustom: "Your own shape",
+} as const;
+
+export const DOT_SHAPES = {
+	circle: "Circle",
+	ring: "Ring",
+	square: "Square",
+	diamond: "Diamond",
+	triangle: "Triangle",
+} as const;
+
+export type DotType = keyof typeof DOT_TYPES;
+export type LineType = keyof typeof LINE_TYPES | DotType;
+
+export const isDotType = (type: LineType): type is DotType => type in DOT_TYPES;
+
+// these dot patterns are dots placed along the matching line pattern
+const ALONG: Partial<Record<LineType, keyof typeof LINE_TYPES>> = {
+	dotRings: "rings",
+	dotRays: "rays",
+	dotWaves: "waves",
+	dotContours: "contours",
+	dotCustom: "custom",
+};
 
 export interface LineLayer {
 	id: string;
@@ -47,6 +79,12 @@ export interface LineLayer {
 	y: number;
 	copies: number; // rotated copies of the whole pattern
 	copyAngle: number; // degrees between copies
+
+	// dot layers only; their dot size is `width`
+	copyScale: number; // percent each copy is larger than the one before
+	along: number; // distance between dots on a line, ring, ray or shape
+	dotShape: keyof typeof DOT_SHAPES;
+	sizeJitter: number; // 0..1 random dot size
 
 	// shape settings (only some apply to each type)
 	amplitude: number; // waves, zigzag
@@ -114,6 +152,10 @@ export function newLayer(patch: Partial<LineLayer> = {}): LineLayer {
 		y: 0,
 		copies: 1,
 		copyAngle: 60,
+		copyScale: 0,
+		along: 24,
+		dotShape: "circle",
+		sizeJitter: 0,
 		amplitude: 30,
 		wavelength: 200,
 		phaseShift: 0,
@@ -167,6 +209,22 @@ export const PRESETS: Record<string, () => LineLayer[]> = {
 	"Sunburst": () => [newLayer({ type: "rays", rayCount: 72, width: 6, innerRadius: 90, angle: 0 })],
 	"Spiral": () => [newLayer({ type: "spiral", arms: 3, spacing: 60, width: 3, angle: 0 })],
 	"Star tiles": () => [newLayer({ type: "custom", angle: 0, shapeSize: 110, spacing: 30, width: 1.5 })],
+};
+
+export function newDotLayer(patch: Partial<LineLayer> = {}): LineLayer {
+	return newLayer({ type: "dotGrid", width: 10, spacing: 34, angle: 0, opacity: 1, ...patch });
+}
+
+export const DOT_PRESETS: Record<string, () => LineLayer[]> = {
+	"Dot grid": () => [newDotLayer()],
+	"Moiré twist": () => [newDotLayer({ copies: 2, copyAngle: 10 })],
+	"Moiré bulge": () => [newDotLayer({ copies: 2, copyAngle: 0, copyScale: 3 })],
+	"Halftone fade": () => [newDotLayer({ type: "dotHex", width: 22, spacing: 28, angle: 15, taper: 0.05 })],
+	"Sunflower": () => [newDotLayer({ type: "dotSunflower", width: 9, spacing: 20 })],
+	"Dot rings": () => [newDotLayer({ type: "dotRings", width: 7, spacing: 34, along: 20 })],
+	"Dotted waves": () => [newDotLayer({ type: "dotWaves", width: 7, spacing: 36, along: 16, phaseShift: 20 })],
+	"Star dust": () => [newDotLayer({ type: "dotScatter", width: 8, spacing: 36, sizeJitter: 0.85, glow: 8 })],
+	"Dot topography": () => [newDotLayer({ type: "dotContours", width: 5, along: 11 })],
 };
 
 const between = (min: number, max: number) => min + Math.random() * (max - min);
@@ -225,6 +283,37 @@ export function randomLayer(patch: Partial<LineLayer> = {}): LineLayer {
 		taperAngle: whole(0, 7) * 45,
 		fade: chance(0.25) ? pick(["linear", "center", "edges"] as const) : "none",
 		fadeAngle: whole(0, 7) * 45,
+		...patch,
+	});
+}
+
+/** A random dot layer. */
+export function randomDotLayer(patch: Partial<LineLayer> = {}): LineLayer {
+	const type = patch.type ?? pick(["dotGrid", "dotGrid", "dotHex", "dotRings", "dotRays", "dotSunflower", "dotWaves", "dotScatter", "dotContours"] as const);
+	const lattice = type === "dotGrid" || type === "dotHex";
+	const moire = lattice && chance(0.45);
+	const scaled = moire && chance(0.4);
+	const centred = type === "dotRings" || type === "dotRays" || type === "dotSunflower";
+	const base = randomLayer({ type: "straight" }); // shared color, angle, glow and fade choices
+	const width = whole(5, 13);
+	return newDotLayer({
+		...base,
+		type,
+		width,
+		spacing: whole(Math.max(22, width * 2), 56),
+		along: whole(Math.max(12, width + 4), 30),
+		dotShape: pick(["circle", "circle", "circle", "ring", "square", "diamond", "triangle"] as const),
+		sizeJitter: type === "dotScatter" || chance(0.15) ? Math.round(between(0.3, 0.9) * 100) / 100 : 0,
+		copies: moire ? 2 : 1,
+		copyAngle: scaled ? 0 : whole(4, 20),
+		copyScale: scaled ? whole(2, 7) : 0,
+		x: centred ? Math.round(between(-0.4, 0.4) * 100) / 100 : 0,
+		y: centred ? Math.round(between(-0.4, 0.4) * 100) / 100 : 0,
+		dash: 12,
+		gap: 0,
+		turbulence: type !== "dotContours" && chance(0.2) ? whole(20, 90) : 0,
+		bend: lattice && chance(0.2) ? whole(20, 70) : 0,
+		taper: chance(0.3) ? pick([0.1, 0.3, 2]) : 1,
 		...patch,
 	});
 }
@@ -460,6 +549,76 @@ function pattern(layer: LineLayer, reach: number): Point[][] {
 	return customShapes(layer, reach);
 }
 
+/** Points spaced evenly along a line. */
+function resample(line: Point[], gap: number, out: Point[][]) {
+	let length = 0;
+	for (let i = 1; i < line.length; i++) length += Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1]);
+	// whole number of gaps, so closed shapes don't bunch up where they join
+	const count = Math.max(1, Math.round(length / gap));
+	const step = length / count;
+	const [first, last] = [line[0]!, line[line.length - 1]!];
+	const closed = Math.hypot(last[0] - first[0], last[1] - first[1]) < 1;
+	let walked = 0;
+	let next = 0;
+	let n = 0;
+	for (let i = 1; i < line.length; i++) {
+		const [ax, ay] = line[i - 1]!;
+		const [bx, by] = line[i]!;
+		const d = Math.hypot(bx - ax, by - ay);
+		while (d > 0 && next <= walked + d && n < (closed ? count : count + 1)) {
+			const t = (next - walked) / d;
+			out.push([[ax + (bx - ax) * t, ay + (by - ay) * t]]);
+			next = ++n * step;
+		}
+		walked += d;
+	}
+}
+
+/** Dot centres, each as a one-point line so placement and distortion apply unchanged. */
+function dots(layer: LineLayer, reach: number): Point[][] {
+	const along = ALONG[layer.type];
+	const out: Point[][] = [];
+	if (along) {
+		const gap = Math.max(5, layer.along);
+		for (const line of pattern({ ...layer, type: along }, reach)) {
+			if (line.length > 1) resample(line, gap, out);
+			if (out.length > 30000) break;
+		}
+		return out;
+	}
+	// keeps the dot count drawable when spacing is tiny
+	const spacing = Math.max(8, layer.spacing);
+	if (layer.type === "dotSunflower") {
+		const golden = Math.PI * (3 - Math.sqrt(5));
+		const hole = layer.innerRadius;
+		for (let i = 0; i < 30000; i++) {
+			const r = Math.sqrt(hole * hole + (i * spacing * spacing) / Math.PI);
+			if (r > reach) break;
+			out.push([[Math.cos(i * golden) * r, Math.sin(i * golden) * r]]);
+		}
+		return out;
+	}
+	const growth = layer.spacingGrowth;
+	const centred = (pitch: number) => {
+		const n = Math.ceil(reach / pitch);
+		return Array.from({ length: n * 2 + 1 }, (_, i) => (i - n) * pitch);
+	};
+	const hex = layer.type === "dotHex";
+	const pitchY = hex ? (spacing * Math.sqrt(3)) / 2 : spacing;
+	const xs = growth ? offsets(reach, spacing, growth) : centred(spacing);
+	const ys = growth ? offsets(reach, pitchY, growth) : centred(pitchY);
+	const scatter = layer.type === "dotScatter";
+	const rnd = mulberry32(layer.seed + 3);
+	ys.forEach((y, j) => {
+		const shift = hex && j % 2 ? spacing / 2 : 0;
+		for (const x of xs) {
+			if (scatter) out.push([[x + (rnd() - 0.5) * spacing * 1.6, y + (rnd() - 0.5) * spacing * 1.6]]);
+			else out.push([[x + shift, y]]);
+		}
+	});
+	return out;
+}
+
 /** The containing shape's outline and the point its pattern is centred on. */
 function frameShape(layer: LineLayer, w: number, h: number) {
 	const sides = layer.frameSides >= 3 ? Math.min(24, Math.round(layer.frameSides)) : 0;
@@ -494,7 +653,7 @@ function geometry(layer: LineLayer, w: number, h: number, center: { cx: number; 
 	const cx = center.cx + w * layer.x;
 	const cy = center.cy + h * layer.y;
 	const reach = Math.hypot(w, h) / 2 + Math.hypot(cx - w / 2, cy - h / 2) + layer.bend + layer.turbulence + 40;
-	const base = pattern(layer, reach);
+	const base = isDotType(layer.type) ? dots(layer, reach) : pattern(layer, reach);
 	const nx = noise2d(layer.seed + 1);
 	const ny = noise2d(layer.seed + 2);
 	const rnd = mulberry32(layer.seed);
@@ -506,9 +665,12 @@ function geometry(layer: LineLayer, w: number, h: number, center: { cx: number; 
 		const rot = ((layer.angle + k * layer.copyAngle) * Math.PI) / 180;
 		const c = Math.cos(rot);
 		const s = Math.sin(rot);
+		const grow = isDotType(layer.type) ? Math.max(0.05, 1 + (k * layer.copyScale) / 100) : 1;
 		for (const line of base) {
 			out.push(
-				line.map(([px, py]): Point => {
+				line.map(([bpx, bpy]): Point => {
+					const px = bpx * grow;
+					const py = bpy * grow;
 					let x = px * c - py * s;
 					let y = px * s + py * c;
 					if (layer.swirl) {
@@ -607,6 +769,57 @@ function stroke(ctx: CanvasRenderingContext2D, layer: LineLayer, lines: Point[][
 	}
 }
 
+function drawDots(ctx: CanvasRenderingContext2D, layer: LineLayer, dotsAt: Point[][], w: number, h: number, frame: Path2D | null, k: number) {
+	let paint: string | CanvasGradient = layer.color;
+	if (layer.useGradient) {
+		paint = across(ctx, w, h, layer.gradientAngle);
+		paint.addColorStop(0, layer.color);
+		paint.addColorStop(1, layer.color2);
+	}
+	const a = (layer.taperAngle * Math.PI) / 180;
+	const c = Math.cos(a);
+	const s = Math.sin(a);
+	const half = (Math.abs(c) * w + Math.abs(s) * h) / 2 || 1;
+	const rnd = mulberry32(layer.seed + 4);
+	const ring = layer.dotShape === "ring";
+	const sides = { square: 4, diamond: 4, triangle: 3, circle: 0, ring: 0 }[layer.dotShape];
+	const turn = layer.dotShape === "square" ? Math.PI / 4 : -Math.PI / 2;
+	ctx.fillStyle = paint;
+	ctx.strokeStyle = paint;
+	ctx.setLineDash([]);
+	for (const [point] of dotsAt) {
+		const [x, y] = point!;
+		const random = 1 - layer.sizeJitter * rnd();
+		let size = layer.width * random;
+		if (layer.taper !== 1) {
+			const t = Math.min(1, Math.max(0, (((x - w / 2) * c + (y - h / 2) * s) / half + 1) / 2));
+			size *= 1 + (layer.taper - 1) * t;
+		}
+		const r = size / 2;
+		if (r <= 0.1 || x < -r || y < -r || x > w + r || y > h + r) continue;
+		// whole dots only: a shape never cuts one in half (the test uses canvas pixels)
+		if (frame && !ctx.isPointInPath(frame, x * k, y * k)) continue;
+		ctx.beginPath();
+		if (sides) {
+			// squares and triangles are sized up to look as heavy as a circle
+			const radius = r * (sides === 3 ? 1.45 : 1.2);
+			for (let i = 0; i < sides; i++) {
+				const angle = turn + (i / sides) * Math.PI * 2;
+				ctx.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+			}
+			ctx.closePath();
+		} else {
+			ctx.arc(x, y, ring ? r * 0.8 : r, 0, Math.PI * 2);
+		}
+		if (ring) {
+			ctx.lineWidth = r * 0.4;
+			ctx.stroke();
+		} else {
+			ctx.fill();
+		}
+	}
+}
+
 function applyFade(ctx: CanvasRenderingContext2D, layer: LineLayer, w: number, h: number) {
 	if (layer.fade === "none") return;
 	const faded = `rgba(0,0,0,${1 - layer.fadeAmount})`;
@@ -624,7 +837,7 @@ function applyFade(ctx: CanvasRenderingContext2D, layer: LineLayer, w: number, h
 	ctx.fillRect(0, 0, w, h);
 }
 
-/** Draw the line layers, bottom first, on top of whatever is on the canvas. */
+/** Draw the line and dot layers, bottom first, on top of whatever is on the canvas. */
 export function renderLines(canvas: HTMLCanvasElement, layers: LineLayer[]) {
 	const ctx = canvas.getContext("2d")!;
 	const k = Math.max(canvas.width, canvas.height) / 1000;
@@ -639,9 +852,14 @@ export function renderLines(canvas: HTMLCanvasElement, layers: LineLayer[]) {
 		const o = off.getContext("2d")!;
 		o.scale(k, k);
 		const frame = layer.frame ? frameShape(layer, w, h) : null;
+		const shapes = geometry(layer, w, h, frame ?? { cx: w / 2, cy: h / 2 });
 		o.save();
-		if (frame) o.clip(frame.path);
-		stroke(o, layer, geometry(layer, w, h, frame ?? { cx: w / 2, cy: h / 2 }), w, h);
+		if (isDotType(layer.type)) {
+			drawDots(o, layer, shapes, w, h, frame?.path ?? null, k);
+		} else {
+			if (frame) o.clip(frame.path);
+			stroke(o, layer, shapes, w, h);
+		}
 		o.restore();
 		if (frame && layer.frameOutline > 0) {
 			// same colour as the lines, always solid

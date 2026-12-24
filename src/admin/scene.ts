@@ -25,7 +25,7 @@ export const DEFAULT_BACKGROUND: Background = {
 	tintAmount: 0,
 };
 
-/** Background first, then the line overlay. */
+/** Background first, then the overlays. */
 export function renderScene(
 	canvas: HTMLCanvasElement,
 	{ mesh, background: bg, layers }: { mesh: MeshConfig; background: Background; layers: LineLayer[] },

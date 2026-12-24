@@ -1,10 +1,10 @@
 {
 	"name": "emdash-plugin-mesh-gradient",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"license": "MIT",
 	"private": true,
 	"type": "module",
-	"description": "Create featured images with gradient, color or photo backgrounds and line overlays, and save them to the EmDash media library.",
+	"description": "Create featured images with gradient, color or photo backgrounds and line and dot overlays, and save them to the EmDash media library.",
 	"main": "./src/index.mjs",
 	"exports": {
 		".": "./src/index.mjs",
